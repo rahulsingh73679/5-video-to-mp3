@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Ultimate Video → MP3 Converter</title>
+
+<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.6/dist/ffmpeg.min.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:linear-gradient(135deg,#0f172a,#020617);
+color:white;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+}
+
+.container{
+width:480px;
+background:#1e293b;
+padding:30px;
+border-radius:14px;
+box-shadow:0 20px 40px rgba(0,0,0,0.6);
+}
+
+h1{
+text-align:center;
+margin-bottom:10px;
+}
+
+.drop{
+border:2px dashed #38bdf8;
+padding:30px;
+text-align:center;
+border-radius:10px;
+cursor:pointer;
+margin-top:15px;
+}
+
+.drop:hover{
+background:#334155;
+}
+
+video{
+width:100%;
+margin-top:15px;
+border-radius:8px;
+display:none;
+}
+
+.controls{
+margin-top:10px;
+display:flex;
+gap:10px;
+}
+
+input[type="number"]{
+width:100%;
+padding:6px;
+border-radius:6px;
+border:none;
+}
+
+button{
+margin-top:15px;
+width:100%;
+padding:12px;
+background:#22c55e;
+border:none;
+border-radius:8px;
+font-size:16px;
+color:white;
+cursor:pointer;
+}
+
+button:hover{
+background:#16a34a;
+}
+
+.progress{
+height:10px;
+background:#334155;
+margin-top:15px;
+border-radius:10px;
+overflow:hidden;
+}
+
+.bar{
+height:100%;
+width:0%;
+background:#22c55e;
+}
+
+.status{
+margin-top:10px;
+font-size:14px;
+}
+
+.download{
+display:none;
+margin-top:15px;
+background:#38bdf8;
+padding:10px;
+border-radius:8px;
+text-align:center;
+text-decoration:none;
+color:white;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>⚡ Video → MP3</h1>
+
+<div id="drop" class="drop">
+
+Drag Video Here
+
+<br><br>
+
+<input type="file" id="fileInput">
+
+</div>
+
+<video id="preview" controls></video>
+
+<div class="controls">
+
+<input id="start" type="number" placeholder="Start sec">
+
+<input id="end" type="number" placeholder="End sec">
+
+</div>
+
+<button id="convert">Convert to MP3</button>
+
+<div class="progress">
+
+<div id="bar" class="bar"></div>
+
+</div>
+
+<div id="status" class="status">Waiting for file...</div>
+
+<a id="download" class="download">Download MP3</a>
+
+</div>
+
+<script>
+
+const {createFFmpeg,fetchFile}=FFmpeg;
+
+const ffmpeg=createFFmpeg({log:true});
+
+let videoFile=null;
+
+const drop=document.getElementById("drop");
+const input=document.getElementById("fileInput");
+const preview=document.getElementById("preview");
+const convertBtn=document.getElementById("convert");
+const status=document.getElementById("status");
+const bar=document.getElementById("bar");
+const download=document.getElementById("download");
+
+drop.addEventListener("dragover",e=>{
+e.preventDefault();
+});
+
+drop.addEventListener("drop",e=>{
+e.preventDefault();
+videoFile=e.dataTransfer.files[0];
+loadPreview();
+});
+
+input.addEventListener("change",()=>{
+videoFile=input.files[0];
+loadPreview();
+});
+
+function loadPreview(){
+
+if(!videoFile)return;
+
+preview.src=URL.createObjectURL(videoFile);
+
+preview.style.display="block";
+
+status.innerText="Loaded: "+videoFile.name;
+
+}
+
+convertBtn.onclick=convert;
+
+async function convert(){
+
+if(!videoFile){
+alert("Select video first");
+return;
+}
+
+status.innerText="Loading engine...";
+
+if(!ffmpeg.isLoaded()){
+await ffmpeg.load();
+}
+
+status.innerText="Processing...";
+
+ffmpeg.FS("writeFile","input.mp4",await fetchFile(videoFile));
+
+let start=document.getElementById("start").value;
+let end=document.getElementById("end").value;
+
+let cmd=["-i","input.mp4"];
+
+if(start) cmd.push("-ss",start);
+
+if(end) cmd.push("-to",end);
+
+cmd.push("-vn","-acodec","libmp3lame","output.mp3");
+
+await ffmpeg.run(...cmd);
+
+bar.style.width="100%";
+
+const data=ffmpeg.FS("readFile","output.mp3");
+
+const url=URL.createObjectURL(new Blob([data.buffer],{type:"audio/mp3"}));
+
+download.href=url;
+download.download="audio.mp3";
+download.style.display="block";
+
+status.innerText="Conversion complete";
+
+}
+
+</script>
+
+</body>
+
+</html>
